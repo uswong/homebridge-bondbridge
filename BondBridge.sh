@@ -119,11 +119,11 @@ function logBBdiagnostic()
 function queryBondBridge()
 {
    local Device="$1"
-   local queryType="$2" 
+   local queryType="$2"
    local ioType="GET"
    local name
 
-   if [ -z "$Device" ]; then 
+   if [ -z "$Device" ]; then
       Device="${bondDevice}"
    fi
 
@@ -140,12 +140,12 @@ function queryBondBridge()
       queryType="copy "
    else
       queryType="fetch"
-   fi  
+   fi
 
    #Calculate some basic info for the diagnostic
    tf=$( echo "$state" | jq ".B${Device}.lastFetched" )
    dt=$(( t0 - tf ))
-   
+
    if [ "$queryType" = "fetch" ]; then
 
       # log the fetch instances
@@ -161,7 +161,7 @@ function queryBondBridge()
       deviceState=$( jq -c --slurp 'add' <(echo "{\"name\":\"${name}\"}") <(echo "$deviceState") <(echo "$deviceProperties") <(echo "{\"lastFetched\":$t0}") )
       deviceState=$( echo "${deviceState}"  |jq -c '{name, power, speed, max_speed, light, lastFetched}' )
       state=$( echo "${state}" | jq -c ".B${Device} |= ${deviceState}" )
-      echo "${state}" > "${BONDBRIDGE_STATE_FILE}" 
+      echo "${state}" > "${BONDBRIDGE_STATE_FILE}"
    fi
 
    power=$( echo "$state"     | jq ".B${Device}.power" )

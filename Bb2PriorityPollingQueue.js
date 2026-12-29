@@ -856,7 +856,7 @@ class Bb2PriorityPollingQueue
       }
    }
 
-   scheduleLowPriorityEntry( entry )
+   scheduleLowPriorityEntry( entry, pollingDelay = entry.interval )
    {
       let accessory = entry.accessory;
       let queue = entry.accessory.queue;
@@ -878,7 +878,7 @@ class Bb2PriorityPollingQueue
             queue.scheduleLowPriorityEntry( entry );
          }
 
-      }, entry.interval);
+      }, pollingDelay);
    }
 
 
@@ -926,12 +926,23 @@ class Bb2PriorityPollingQueue
       queue.lowPriorityQueueIndex = 0 ;
 
       let delay = 0;
-      let staggeredDelays = [ 3000, 6000, 9000, 12000 ];
-      let staggeredDelaysLength = staggeredDelays.length;
-      let staggeredDelayIndex = 0;
-      let lastAccessoryUUID = ""
       let allDoneCount = 0;
 
+      // Automatically adjust startup staggering
+      const totalCharacteristics = queue.lowPriorityQueue.length;
+      const maxStaggerDuration = 30000; // 30 seconds
+      const minStaggerDelay = 100;      // 100 ms
+      const maxStaggerDelay = 500;      // 500 ms
+
+      const staggerDelay = Math.max(
+         minStaggerDelay,
+         Math.min(
+            maxStaggerDelay,
+            Math.floor(maxStaggerDuration / Math.max(1, totalCharacteristics))
+         )
+      );
+
+      if ( settings.bb2Dbg ) this.log.info( `totalCharacteristics = ${ totalCharacteristics }, staggerDelay = ${ staggerDelay } ms` );
       if ( settings.bb2Dbg ) this.log.debug( `enablePolling for the first time` );
 
       // If there is nothing in the lowPriorityQueue, we are dome.
@@ -962,9 +973,9 @@ class Bb2PriorityPollingQueue
                   }
                }
 
-               if ( settings.bb2Dbg ) entry.accessory.log.debug( `Kicking off polling for: ${ entry.accessory.displayName } ${ entry.characteristicString } interval:${ entry.interval }, staggered:${ staggeredDelays[ staggeredDelayIndex ] }` );
+               if ( settings.bb2Dbg ) entry.accessory.log.debug( `Kicking off polling for: ${ entry.accessory.displayName } ${ entry.characteristicString } interval:${ entry.interval }, staggered:${ staggerDelay }` );
 
-               queue.scheduleLowPriorityEntry( entry );
+               queue.scheduleLowPriorityEntry( entry, 0 );
 
                if ( entryIndex == queue.lowPriorityQueue.length -1 )
                {
@@ -986,15 +997,7 @@ class Bb2PriorityPollingQueue
 
             }, delay );
 
-            if ( staggeredDelayIndex++ >= staggeredDelaysLength )
-               staggeredDelayIndex = 0;
-
-            if ( lastAccessoryUUID != entry.accessory.uuid )
-               staggeredDelayIndex = 0;
-
-            lastAccessoryUUID = entry.accessory.uuid;
-
-            delay += staggeredDelays[ staggeredDelayIndex ];
+            delay += staggerDelay;
 
          });
       }
